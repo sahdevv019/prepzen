@@ -20,7 +20,6 @@ export default function SourceInputPanel({
   pastedText,
   noteMode,
   isGenerating,
-  error,
   onSourceChange,
   onPastedTextChange,
   onLoadSample,
@@ -366,8 +365,8 @@ export default function SourceInputPanel({
           </div>
         )}
 
-        {/* File or Gemini Error Alert */}
-        {(fileError || error) && (
+        {/* File Validation Error Alert */}
+        {fileError && (
           <div
             role="alert"
             className="flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs leading-relaxed text-rose-100"
@@ -376,7 +375,7 @@ export default function SourceInputPanel({
               className="mt-0.5 h-4 w-4 shrink-0 text-rose-300"
               aria-hidden="true"
             />
-            <span>{fileError || error}</span>
+            <span>{fileError}</span>
           </div>
         )}
       </form>

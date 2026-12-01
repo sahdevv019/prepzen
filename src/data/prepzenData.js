@@ -137,6 +137,180 @@ Schedulers optimize CPU utilization, throughput, turnaround time (completion min
 - Multilevel Feedback Queue (MLFQ): Uses multiple priority queues and dynamically adjusts priorities so I/O-bound interactive tasks stay responsive while CPU-heavy tasks move to lower-priority queues.`,
 };
 
+export const SAMPLE_STUDY_KIT = {
+  notes: {
+    mode: 'quick',
+    title: 'Operating Systems: Processes, Threads & CPU Scheduling',
+    summary:
+      'Core OS execution units, process lifecycle states, and how CPU schedulers balance throughput, waiting time, and interactive responsiveness.',
+    sections: [
+      {
+        heading: 'Processes vs. Threads',
+        points: [
+          'A process is an isolated program instance with its own virtual address space, file descriptors, and security context.',
+          'Process context switches are expensive because CPU registers, program counter, and memory mappings (TLB) must be saved and restored.',
+          'Threads inside the same process share code, heap, and open files, while each keeps its own stack, registers, and program counter.',
+          'Shared memory makes thread communication fast, but requires mutexes or semaphores to avoid race conditions.',
+        ],
+        example:
+          'A web browser tab can run as an isolated process for safety while using separate threads for rendering, networking, and JavaScript.',
+      },
+      {
+        heading: 'Process Lifecycle States',
+        points: [
+          'New -> Ready: OS creates the process and loads it into main memory waiting for a CPU core.',
+          'Running -> Waiting (Blocked): Process pauses execution while waiting for I/O or an external event.',
+          'Terminated: Execution finishes and OS reclaims allocated resources.',
+        ],
+        example:
+          'Reading a file from disk moves a Running process to Waiting until the disk controller completes the read and returns it to Ready.',
+      },
+      {
+        heading: 'CPU Scheduling Algorithms',
+        points: [
+          'FCFS: Simple FIFO queue, but a long CPU-bound job can block short jobs behind it (convoy effect).',
+          'SJF: Minimizes average waiting time by picking the shortest next CPU burst, though burst lengths must be predicted.',
+          'Round Robin (RR): Preemptive fixed time quantum (10–100 ms) ideal for interactive systems; too small raises switch overhead, too large acts like FCFS.',
+          'MLFQ: Dynamically adjusts priority across multiple queues so I/O-bound tasks stay responsive.',
+        ],
+        example:
+          'In Round Robin with a 20 ms quantum, a 50 ms task runs for 20 ms, moves to the back of the Ready queue, and finishes over three turns.',
+      },
+    ],
+    definitions: [
+      {
+        term: 'Context Switch',
+        definition:
+          'Saving the CPU state of the current process or thread and loading the saved state of the next one to run.',
+      },
+      {
+        term: 'Convoy Effect',
+        definition:
+          'Slowdown in FCFS scheduling where short processes wait behind one long CPU-intensive process.',
+      },
+      {
+        term: 'Turnaround Time',
+        definition:
+          'Total elapsed time from when a process arrives to when it completes execution.',
+      },
+      {
+        term: 'Time Quantum',
+        definition:
+          'The fixed maximum slice of CPU time assigned to each process per turn in Round Robin scheduling.',
+      },
+    ],
+  },
+  quiz: [
+    {
+      id: 'sample-q-1',
+      question:
+        'Which resources are private to each thread within the same process?',
+      options: [
+        'Heap memory and open file descriptors',
+        'Stack, CPU registers, and program counter',
+        'Code section and virtual address space',
+        'Global variables and security context',
+      ],
+      correctIndex: 1,
+      explanation:
+        'Threads in the same process share code, heap, and open files, while each thread maintains its own stack, registers, and program counter.',
+    },
+    {
+      id: 'sample-q-2',
+      question:
+        'What happens to a Running process when it requests a disk read that has not completed yet?',
+      options: [
+        'It transitions to the Terminated state immediately',
+        'It stays Running while polling the disk continuously',
+        'It moves to the Waiting (Blocked) state until I/O finishes',
+        'It returns directly to the New state',
+      ],
+      correctIndex: 2,
+      explanation:
+        'A process that must pause for I/O completion or an event transitions from Running to Waiting (Blocked).',
+    },
+    {
+      id: 'sample-q-3',
+      question:
+        'Why does First-Come, First-Served (FCFS) suffer from the convoy effect?',
+      options: [
+        'Time quantums are set too small, causing constant context switches',
+        'Short processes get stuck waiting behind one long CPU-bound process',
+        'I/O-bound tasks always jump ahead of CPU-bound tasks',
+        'It requires predicting the exact length of the next CPU burst',
+      ],
+      correctIndex: 1,
+      explanation:
+        'Because FCFS is non-preemptive FIFO, one long CPU-bound job holds the CPU and delays all shorter jobs queued behind it.',
+    },
+    {
+      id: 'sample-q-4',
+      question:
+        'In Round Robin scheduling, what happens if the time quantum is made extremely large?',
+      options: [
+        'Average turnaround time becomes identical to Shortest Job First',
+        'Context-switch overhead rises sharply',
+        'It effectively behaves like First-Come, First-Served (FCFS)',
+        'Interactive processes immediately move to Waiting state',
+      ],
+      correctIndex: 2,
+      explanation:
+        'If the quantum is larger than most CPU bursts, processes finish before preemption, making Round Robin degrade into FCFS.',
+    },
+    {
+      id: 'sample-q-5',
+      question:
+        'Why is switching between two processes generally more expensive than switching between two threads of the same process?',
+      options: [
+        'Processes require saving and restoring isolated virtual memory mappings',
+        'Threads do not use CPU registers or a program counter',
+        'Processes cannot enter the Ready queue',
+        'Threads never require synchronization tools like mutexes',
+      ],
+      correctIndex: 0,
+      explanation:
+        'Processes have isolated virtual address spaces, so switching them involves updating memory-mapping tables (and TLB state) in addition to registers.',
+    },
+  ],
+  flashcards: [
+    {
+      id: 'sample-card-1',
+      front: 'Process vs. Thread: Main memory difference?',
+      back: 'Processes have isolated virtual address spaces; threads in the same process share code, heap, and open files.',
+    },
+    {
+      id: 'sample-card-2',
+      front: 'What does each thread keep privately?',
+      back: 'Its own stack, CPU registers, and program counter.',
+    },
+    {
+      id: 'sample-card-3',
+      front: 'Five classic process states in order?',
+      back: 'New, Ready, Running, Waiting (Blocked), and Terminated.',
+    },
+    {
+      id: 'sample-card-4',
+      front: 'Turnaround Time formula?',
+      back: 'Completion time minus arrival time.',
+    },
+    {
+      id: 'sample-card-5',
+      front: 'Biggest drawback of FCFS scheduling?',
+      back: 'The convoy effect: short jobs wait behind one long CPU-bound process.',
+    },
+    {
+      id: 'sample-card-6',
+      front: 'Why is Round Robin favored for interactive systems?',
+      back: 'Using a fixed time quantum gives every ready task quick initial CPU turns, improving response time.',
+    },
+    {
+      id: 'sample-card-7',
+      front: 'How does Multilevel Feedback Queue (MLFQ) prioritize tasks?',
+      back: 'It adjusts priorities dynamically across queues so interactive I/O-bound tasks stay responsive while CPU-heavy jobs drop to lower queues.',
+    },
+  ],
+};
+
 export const OVERVIEW_STATS = [
   {
     id: 'kits',

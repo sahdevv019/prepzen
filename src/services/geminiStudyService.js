@@ -1,7 +1,14 @@
 import { GoogleGenAI } from '@google/genai';
 
-// Using current Gemini 3.8 Flash (replaces deprecated gemini-2.5-flash / gemini-2.0-flash)
-const GEMINI_MODEL = 'gemini-3.8-flash';
+// Ordered from primary balanced model to fast high-throughput Flash-Lite fallbacks
+const GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+];
+
+const PRIMARY_RETRY_DELAY_MS = 2000;
+const FALLBACK_SWITCH_DELAY_MS = 1200;
 
 const NOTES_SCHEMA = {
   type: 'object',
@@ -85,8 +92,6 @@ const STUDY_KIT_SCHEMA = {
   required: ['notes', 'quiz', 'flashcards'],
 };
 
-const TRANSIENT_RETRY_DELAY_MS = 1200;
-
 function getConfiguredApiKeys() {
   const primary = import.meta.env.VITE_GEMINI_API_KEY?.trim() || '';
   const backup = import.meta.env.VITE_GEMINI_API_KEY_BACKUP?.trim() || '';
@@ -123,28 +128,48 @@ function sleep(ms) {
 }
 
 /**
- * Executes a Gemini interaction using the primary API key first, retrying once
- * on transient 503 high-demand errors and falling back to VITE_GEMINI_API_KEY_BACKUP
- * if configured.
+ * Executes a Gemini interaction using the primary API key and primary model first.
+ * Retries transiently with gentle backoff on 503 high-demand errors, falls back
+ * across secondary Flash models, and falls back to VITE_GEMINI_API_KEY_BACKUP if set.
  */
 async function executeInteractionWithFallback(requestPayload) {
   const apiKeys = getConfiguredApiKeys();
   let lastError;
 
-  for (const apiKey of apiKeys) {
-    const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
-    const maxAttempts = 2; // 1 initial attempt + 1 brief retry on transient 503
+  for (let keyIdx = 0; keyIdx < apiKeys.length; keyIdx += 1) {
+    const ai = new GoogleGenAI({ apiKey: apiKeys[keyIdx], apiVersion: 'v1beta' });
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      try {
-        return await ai.interactions.create(requestPayload);
-      } catch (error) {
-        lastError = error;
-        if (attempt < maxAttempts && isTransient503Error(error)) {
-          await sleep(TRANSIENT_RETRY_DELAY_MS);
-          continue;
+    for (let modelIdx = 0; modelIdx < GEMINI_MODELS.length; modelIdx += 1) {
+      const model = GEMINI_MODELS[modelIdx];
+      const maxAttempts = modelIdx === 0 ? 2 : 1;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          return await ai.interactions.create({
+            ...requestPayload,
+            model,
+          });
+        } catch (error) {
+          lastError = error;
+
+          if (!isTransient503Error(error)) {
+            // Non-503 errors (e.g. 429 quota or 401/403 auth) are key/request-level;
+            // skip remaining models for this key and move directly to backup key.
+            modelIdx = GEMINI_MODELS.length;
+            break;
+          }
+
+          if (attempt < maxAttempts) {
+            await sleep(PRIMARY_RETRY_DELAY_MS);
+            continue;
+          }
+
+          const hasMoreModels = modelIdx < GEMINI_MODELS.length - 1;
+          const hasBackupKey = keyIdx < apiKeys.length - 1;
+          if (hasMoreModels || hasBackupKey) {
+            await sleep(FALLBACK_SWITCH_DELAY_MS);
+          }
         }
-        break;
       }
     }
   }
@@ -332,7 +357,6 @@ export async function generateStudyKit({ source, noteMode = 'quick' }) {
 
   try {
     const interaction = await executeInteractionWithFallback({
-      model: GEMINI_MODEL,
       system_instruction:
         'You are PREPZEN, an accurate academic tutor. Stay strictly grounded in the uploaded PDF text, image, or pasted notes. Return valid JSON matching the requested schema.',
       input: buildInputPayload(source, prompt),
@@ -368,7 +392,6 @@ export async function regenerateSmartNotes({ source, noteMode = 'detailed' }) {
 
   try {
     const interaction = await executeInteractionWithFallback({
-      model: GEMINI_MODEL,
       system_instruction:
         'You are PREPZEN, an accurate academic tutor. Stay strictly grounded in the provided source material.',
       input: buildInputPayload(source, prompt),

@@ -1,6 +1,13 @@
-import { BookOpenText, HelpCircle, Layers, Sparkles } from 'lucide-react';
+import {
+  BookOpenText,
+  HelpCircle,
+  Info,
+  Layers,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
-import { SAMPLE_STUDY_TOPIC } from '../../data/prepzenData';
+import { SAMPLE_STUDY_KIT, SAMPLE_STUDY_TOPIC } from '../../data/prepzenData';
 import {
   generateStudyKit,
   regenerateSmartNotes,
@@ -25,6 +32,8 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRegeneratingNotes, setIsRegeneratingNotes] = useState(false);
   const [error, setError] = useState('');
+  const [lastFailedAction, setLastFailedAction] = useState('generate');
+  const [isSampleDemo, setIsSampleDemo] = useState(false);
   const [generationId, setGenerationId] = useState(0);
 
   const tabRefs = useRef([]);
@@ -43,6 +52,7 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
   }
 
   function getSourceLabel() {
+    if (isSampleDemo) return 'Sample Study Kit (Offline Demo)';
     if (source?.fileName) return source.fileName;
     if (pastedText.trim()) return 'Pasted Study Notes';
     return 'Study Material';
@@ -50,11 +60,12 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
 
   async function handleGenerate() {
     setError('');
+    setLastFailedAction('generate');
     const payload = getActiveInputPayload();
 
     if (!payload) {
       setError(
-        'Please upload a readable PDF or image, paste at least 30 characters of text, or click "Load Sample Topic".'
+        'Please upload a readable PDF or image, paste at least 30 characters of text, or click "Load Sample Study Kit" below.'
       );
       return;
     }
@@ -62,6 +73,7 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
     setIsGenerating(true);
     try {
       const result = await generateStudyKit({ source: payload, noteMode });
+      setIsSampleDemo(false);
       setStudyKit(result);
       setActiveTab('notes');
       setGenerationId((id) => id + 1);
@@ -74,9 +86,12 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
   }
 
   async function handleRegenerateNotes(targetMode) {
+    setLastFailedAction('notes');
     const payload = getActiveInputPayload();
     if (!payload) {
-      setError('Original source material is missing. Please re-upload or paste text.');
+      setError(
+        'Original source material is missing. Please re-upload or paste text.'
+      );
       return;
     }
 
@@ -87,6 +102,7 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
         source: payload,
         noteMode: targetMode,
       });
+      setIsSampleDemo(false);
       setStudyKit((prev) => (prev ? { ...prev, notes: updatedNotes } : prev));
     } catch (err) {
       setError(err?.message || 'Failed to regenerate Smart Notes.');
@@ -97,14 +113,28 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
 
   function handleLoadSample() {
     setError('');
+    setIsSampleDemo(false);
     setSource(null);
     setPastedText(SAMPLE_STUDY_TOPIC.text);
+  }
+
+  function handleLoadSampleKit() {
+    setError('');
+    setSource(null);
+    setPastedText(SAMPLE_STUDY_TOPIC.text);
+    setNoteMode('quick');
+    setIsSampleDemo(true);
+    setStudyKit(SAMPLE_STUDY_KIT);
+    setActiveTab('notes');
+    setGenerationId((id) => id + 1);
+    onStudyKitGenerated?.(SAMPLE_STUDY_KIT);
   }
 
   function handleClearAll() {
     setSource(null);
     setPastedText('');
     setStudyKit(null);
+    setIsSampleDemo(false);
     setError('');
   }
 
@@ -124,13 +154,14 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
         pastedText={pastedText}
         noteMode={noteMode}
         isGenerating={isGenerating}
-        error={error}
         onSourceChange={(next) => {
           setError('');
+          setIsSampleDemo(false);
           setSource(next);
         }}
         onPastedTextChange={(next) => {
           setError('');
+          setIsSampleDemo(false);
           setPastedText(next);
         }}
         onLoadSample={handleLoadSample}
@@ -138,6 +169,65 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
         onGenerate={handleGenerate}
         onClearAll={handleClearAll}
       />
+
+      {error && (
+        <section
+          role="alert"
+          className="rounded-2xl border border-amber-400/35 bg-[#121728] p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex max-w-2xl items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/12 text-amber-200">
+                <Info className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-bold text-slate-50">
+                  Gemini is temporarily busy or unavailable
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                  {error}
+                </p>
+                <p className="mt-2 text-xs text-slate-400">
+                  You can retry the request in a moment, or load a full pre-built
+                  Sample Study Kit right now to test Smart Notes, PDF export, Quiz,
+                  and Flashcards.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  lastFailedAction === 'notes'
+                    ? handleRegenerateNotes(noteMode)
+                    : handleGenerate()
+                }
+                disabled={isGenerating || isRegeneratingNotes}
+                className="interactive-btn inline-flex min-h-10 items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    isGenerating || isRegeneratingNotes ? 'animate-spin' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Try Again</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLoadSampleKit}
+                disabled={isGenerating || isRegeneratingNotes}
+                className="interactive-btn inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-400/45 bg-cyan-500/12 px-4 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20 disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                <span>Load Sample Study Kit</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {studyKit ? (
         <section aria-labelledby="generated-kit-heading" className="space-y-5">
