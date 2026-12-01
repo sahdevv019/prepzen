@@ -85,16 +85,71 @@ const STUDY_KIT_SCHEMA = {
   required: ['notes', 'quiz', 'flashcards'],
 };
 
-function getGeminiClient() {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+const TRANSIENT_RETRY_DELAY_MS = 1200;
+
+function getConfiguredApiKeys() {
+  const primary = import.meta.env.VITE_GEMINI_API_KEY?.trim() || '';
+  const backup = import.meta.env.VITE_GEMINI_API_KEY_BACKUP?.trim() || '';
+
+  const keys = [];
+  if (primary) keys.push(primary);
+  if (backup && backup !== primary) keys.push(backup);
+
+  if (!keys.length) {
     const err = new Error(
       'Missing Gemini API key. Copy .env.example to .env, add VITE_GEMINI_API_KEY=your_key, and restart the Vite dev server.'
     );
     err.code = 'MISSING_API_KEY';
     throw err;
   }
-  return new GoogleGenAI({ apiKey });
+
+  return keys;
+}
+
+function isTransient503Error(error) {
+  const status = error?.status || error?.statusCode;
+  const lower = String(error?.message || '').toLowerCase();
+  return (
+    status === 503 ||
+    lower.includes('503') ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded')
+  );
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Executes a Gemini interaction using the primary API key first, retrying once
+ * on transient 503 high-demand errors and falling back to VITE_GEMINI_API_KEY_BACKUP
+ * if configured.
+ */
+async function executeInteractionWithFallback(requestPayload) {
+  const apiKeys = getConfiguredApiKeys();
+  let lastError;
+
+  for (const apiKey of apiKeys) {
+    const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+    const maxAttempts = 2; // 1 initial attempt + 1 brief retry on transient 503
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await ai.interactions.create(requestPayload);
+      } catch (error) {
+        lastError = error;
+        if (attempt < maxAttempts && isTransient503Error(error)) {
+          await sleep(TRANSIENT_RETRY_DELAY_MS);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 function buildInputPayload(source, instructionText) {
@@ -211,6 +266,12 @@ function mapFriendlyGeminiError(error) {
   const rawMessage = String(error?.message || '');
   const lower = rawMessage.toLowerCase();
 
+  if (isTransient503Error(error)) {
+    return new Error(
+      'Gemini is currently experiencing high demand (503). Please wait a few seconds and try again.'
+    );
+  }
+
   if (
     status === 429 ||
     lower.includes('429') ||
@@ -231,7 +292,7 @@ function mapFriendlyGeminiError(error) {
     lower.includes('unauthenticated')
   ) {
     return new Error(
-      'Your Gemini API key appears invalid or unauthorized. Check VITE_GEMINI_API_KEY in your .env file and restart the dev server.'
+      'Your Gemini API key appears invalid or unauthorized. Check VITE_GEMINI_API_KEY (and optional VITE_GEMINI_API_KEY_BACKUP) in your .env file and restart the dev server.'
     );
   }
 
@@ -254,8 +315,6 @@ function mapFriendlyGeminiError(error) {
  * Generates Smart Notes, 5 MCQs, and 6-8 Flashcards in a single free-tier-friendly call.
  */
 export async function generateStudyKit({ source, noteMode = 'quick' }) {
-  const ai = getGeminiClient();
-
   const depthInstruction =
     noteMode === 'detailed'
       ? 'Write Detailed Notes: thorough explanations, 4–6 bullet points per section, concrete examples in each section, and clear definitions.'
@@ -272,7 +331,7 @@ export async function generateStudyKit({ source, noteMode = 'quick' }) {
   ].join('\n');
 
   try {
-    const interaction = await ai.interactions.create({
+    const interaction = await executeInteractionWithFallback({
       model: GEMINI_MODEL,
       system_instruction:
         'You are PREPZEN, an accurate academic tutor. Stay strictly grounded in the uploaded PDF text, image, or pasted notes. Return valid JSON matching the requested schema.',
@@ -296,8 +355,6 @@ export async function generateStudyKit({ source, noteMode = 'quick' }) {
  * Regenerates only Smart Notes when switching between Quick Revision and Detailed Notes.
  */
 export async function regenerateSmartNotes({ source, noteMode = 'detailed' }) {
-  const ai = getGeminiClient();
-
   const depthInstruction =
     noteMode === 'detailed'
       ? 'Write Detailed Notes: thorough explanations, 4–6 bullet points per section, concrete examples in each section, and 4–6 key definitions.'
@@ -310,7 +367,7 @@ export async function regenerateSmartNotes({ source, noteMode = 'detailed' }) {
   ].join('\n');
 
   try {
-    const interaction = await ai.interactions.create({
+    const interaction = await executeInteractionWithFallback({
       model: GEMINI_MODEL,
       system_instruction:
         'You are PREPZEN, an accurate academic tutor. Stay strictly grounded in the provided source material.',
