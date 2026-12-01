@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+@layer base {
+  :root {
+    --color-canvas: #070b14;
+    --color-surface: #0d1322;
+    --color-focus-ring: #67e8f9;
+    --color-scrollbar-track: #0b101d;
+    --color-scrollbar-thumb: #334155;
+
+    color-scheme: dark;
+    accent-color: #7c3aed;
+    scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: #e2e8f0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--color-scrollbar-thumb);
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--color-scrollbar-track);
+    }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: var(--color-canvas);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 3px;
+  }
+
+  @media (forced-colors: active) {
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+
+@layer components {
+  .interactive-btn {
+    transition:
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      color 150ms ease-out,
+      scale 150ms ease-out;
+  }
+
+  .interactive-btn:active:not(:disabled) {
+    scale: 0.98;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .interactive-btn {
+      transition: none;
+    }
+    .interactive-btn:active:not(:disabled) {
+      scale: 1;
+    }
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+}
