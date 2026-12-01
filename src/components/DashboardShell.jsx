@@ -1,18 +1,48 @@
 import { ArrowLeft, Sparkles } from 'lucide-react';
+import { useState } from 'react';
 import { DASHBOARD_NAV_ITEMS } from '../data/prepzenData';
 import { BrandMark } from './Navbar';
 import PhaseIcon from './PhaseIcon';
 import OverviewSection from './dashboard/OverviewSection';
 import PhasePreviewSection from './dashboard/PhasePreviewSection';
+import StudyKitSection from './studykit/StudyKitSection';
 
 export default function DashboardShell({
   activeSection,
   onSelectSection,
   onGoLanding,
 }) {
+  const [generatedKitsCount, setGeneratedKitsCount] = useState(0);
+
   const currentItem =
     DASHBOARD_NAV_ITEMS.find((item) => item.id === activeSection) ||
     DASHBOARD_NAV_ITEMS[0];
+
+  function renderActiveSection() {
+    if (activeSection === 'overview') {
+      return (
+        <OverviewSection
+          generatedKitsCount={generatedKitsCount}
+          onSelectSection={onSelectSection}
+        />
+      );
+    }
+
+    if (activeSection === 'study-kit') {
+      return (
+        <StudyKitSection
+          onStudyKitGenerated={() => setGeneratedKitsCount((c) => c + 1)}
+        />
+      );
+    }
+
+    return (
+      <PhasePreviewSection
+        sectionId={activeSection}
+        onBackToOverview={() => onSelectSection('overview')}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#070b14] text-slate-100 lg:flex">
@@ -71,11 +101,11 @@ export default function DashboardShell({
           <div className="rounded-xl border border-slate-800 bg-[#0d1322] p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-indigo-200">
               <Sparkles className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-              <span>Hackathon MVP</span>
+              <span>Phase 2 · Study Kit Live</span>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-              Phase 1 shell is active. AI study generation & interviews plug in
-              next.
+              PDF & image ingestion, Smart Notes (with PDF export), AI Quiz, and
+              Flashcards are active.
             </p>
           </div>
 
@@ -104,7 +134,10 @@ export default function DashboardShell({
               >
                 <BrandMark compact />
               </button>
-              <div className="hidden h-5 w-px bg-slate-800 sm:block lg:hidden" aria-hidden="true" />
+              <div
+                className="hidden h-5 w-px bg-slate-800 sm:block lg:hidden"
+                aria-hidden="true"
+              />
               <div>
                 <h1 className="font-display text-lg font-bold text-slate-50 sm:text-xl">
                   {currentItem.label}
@@ -114,7 +147,7 @@ export default function DashboardShell({
 
             <div className="flex items-center gap-3">
               <span className="hidden rounded-md border border-slate-700 bg-[#0d1322] px-2.5 py-1 text-xs font-medium text-slate-300 sm:inline-flex">
-                Phase 1 · Foundation
+                Phase 2 · Study Kit
               </span>
               <button
                 type="button"
@@ -159,14 +192,7 @@ export default function DashboardShell({
           tabIndex={-1}
           className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 outline-none sm:px-8"
         >
-          {activeSection === 'overview' ? (
-            <OverviewSection onSelectSection={onSelectSection} />
-          ) : (
-            <PhasePreviewSection
-              sectionId={activeSection}
-              onBackToOverview={() => onSelectSection('overview')}
-            />
-          )}
+          {renderActiveSection()}
         </main>
       </div>
     </div>

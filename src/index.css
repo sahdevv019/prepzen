@@ -73,11 +73,109 @@
 
   @media (prefers-reduced-motion: reduce) {
     .interactive-btn {
-      transition: none;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
     }
     .interactive-btn:active:not(:disabled) {
       scale: 1;
     }
+  }
+
+  /* Accessible Tab Indicator (uses border on ::after so Forced Colors Mode keeps it) */
+  .studykit-tab {
+    position: relative;
+  }
+
+  .studykit-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 3px solid #22d3ee;
+  }
+
+  /* Native indeterminate progress spinner */
+  progress.prepzen-spinner:indeterminate {
+    --size: 20px;
+    --thickness: 2.5px;
+    --spinner-color: #22d3ee;
+    --track-color: #1e293b;
+    --spinner-duration: 1.1s;
+
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    appearance: none;
+    border: 0;
+    background: conic-gradient(from 0deg, var(--spinner-color) 140deg, transparent 0)
+      var(--track-color);
+    animation: prepzen-spin var(--spinner-duration) linear infinite;
+  }
+
+  progress.prepzen-spinner:indeterminate::-webkit-progress-bar {
+    display: none;
+    background: none;
+  }
+
+  progress.prepzen-spinner:indeterminate::-webkit-progress-value {
+    display: none;
+    background: none;
+  }
+
+  progress.prepzen-spinner:indeterminate::-moz-progress-bar {
+    display: none;
+    background: none;
+  }
+
+  @supports (background-clip: border-area) {
+    progress.prepzen-spinner:indeterminate {
+      background-clip: border-area;
+      border: var(--thickness) solid transparent;
+      background-origin: border-box;
+    }
+  }
+
+  @supports not (background-clip: border-area) {
+    progress.prepzen-spinner:indeterminate {
+      --clip-boundary: calc(100% - var(--thickness) * 2);
+      mask-image: radial-gradient(
+        farthest-side,
+        transparent var(--clip-boundary),
+        black var(--clip-boundary)
+      );
+    }
+  }
+
+  @media (forced-colors: active) {
+    progress.prepzen-spinner:indeterminate {
+      forced-color-adjust: none;
+      --spinner-color: CanvasText;
+      --track-color: Canvas;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    progress.prepzen-spinner:indeterminate {
+      --spinner-duration: 6s;
+    }
+  }
+
+  /* Flashcard tactile interaction */
+  @media (prefers-reduced-motion: no-preference) {
+    .flashcard-surface {
+      transition:
+        background-color 180ms ease-out,
+        border-color 180ms ease-out,
+        transform 180ms ease-out;
+    }
+    .flashcard-surface:active {
+      transform: scale(0.992);
+    }
+  }
+}
+
+@keyframes prepzen-spin {
+  to {
+    rotate: 1turn;
   }
 }
 

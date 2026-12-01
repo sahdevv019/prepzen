@@ -6,7 +6,34 @@ import {
 } from '../../data/prepzenData';
 import PhaseIcon from '../PhaseIcon';
 
-export default function OverviewSection({ onSelectSection }) {
+export default function OverviewSection({
+  generatedKitsCount = 0,
+  onSelectSection,
+}) {
+  const stats = OVERVIEW_STATS.map((stat) => {
+    if (stat.id === 'kits') {
+      return {
+        ...stat,
+        value: `${generatedKitsCount} Ready`,
+        helper:
+          generatedKitsCount > 0
+            ? 'Generated in this session'
+            : 'Upload PDF/image in Study Kit',
+      };
+    }
+    if (stat.id === 'practice') {
+      return {
+        ...stat,
+        value: `${generatedKitsCount} ${generatedKitsCount === 1 ? 'Deck' : 'Decks'}`,
+        helper:
+          generatedKitsCount > 0
+            ? '5 MCQs & flashcards unlocked'
+            : 'Quiz & flashcards ready to generate',
+      };
+    }
+    return stat;
+  });
+
   return (
     <div className="space-y-8">
       {/* Intro Banner */}
@@ -15,15 +42,16 @@ export default function OverviewSection({ onSelectSection }) {
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1 text-xs font-semibold text-cyan-200">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Phase 1 · Workspace Foundation Active</span>
+              <span>Phase 2 · Study Kit Active</span>
             </span>
             <h2 className="font-display mt-3 text-2xl font-bold text-slate-50">
               Welcome to your PREPZEN Workspace
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              Your clean foundation is ready. Use the navigation to preview how
-              Study Kits (Phase 2), Adaptive Mock Interviews (Phase 3), and
-              Performance Analytics (Phase 4) fit together.
+              Upload a PDF or textbook/note image in Study Kit to generate Smart
+              Notes (with PDF download), a 5-question AI Quiz, and Flashcards.
+              Mock Interviews (Phase 3) and Performance Analytics (Phase 4) come
+              next.
             </p>
           </div>
           <button
@@ -31,7 +59,7 @@ export default function OverviewSection({ onSelectSection }) {
             onClick={() => onSelectSection('study-kit')}
             className="interactive-btn inline-flex min-h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
           >
-            <span>Preview Study Kit</span>
+            <span>Open Study Kit</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -46,7 +74,7 @@ export default function OverviewSection({ onSelectSection }) {
           Workspace Summary
         </h3>
         <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {OVERVIEW_STATS.map((stat) => (
+          {stats.map((stat) => (
             <article
               key={stat.id}
               className="rounded-2xl border border-slate-800 bg-[#0d1322] p-5"
@@ -74,42 +102,55 @@ export default function OverviewSection({ onSelectSection }) {
           id="actions-heading"
           className="text-xs font-semibold uppercase tracking-widest text-slate-400"
         >
-          Quick Actions & Module Previews
+          Quick Actions & Modules
         </h3>
         <div className="mt-3 grid gap-4 lg:grid-cols-3">
-          {OVERVIEW_QUICK_ACTIONS.map((action) => (
-            <article
-              key={action.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0d1322] p-5 transition-colors hover:border-indigo-500/40"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/30 bg-indigo-500/12 text-indigo-300">
-                    <PhaseIcon name={action.icon} className="h-4 w-4" />
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-xs font-medium text-slate-300">
-                    <Clock3 className="h-3 w-3 text-cyan-300" aria-hidden="true" />
-                    <span>{action.phase}</span>
-                  </span>
-                </div>
-                <h4 className="font-display mt-4 text-base font-bold text-slate-50">
-                  {action.title}
-                </h4>
-                <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                  {action.description}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectSection(action.id)}
-                className="interactive-btn mt-5 inline-flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-700 bg-[#131b2e] px-3.5 py-2 text-sm font-medium text-slate-100 hover:border-indigo-400/60 hover:bg-slate-800"
+          {OVERVIEW_QUICK_ACTIONS.map((action) => {
+            const isLive = action.phase === 'Live';
+            return (
+              <article
+                key={action.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0d1322] p-5 transition-colors hover:border-indigo-500/40"
               >
-                <span>{action.actionLabel}</span>
-                <ArrowRight className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-              </button>
-            </article>
-          ))}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/30 bg-indigo-500/12 text-indigo-300">
+                      <PhaseIcon name={action.icon} className="h-4 w-4" />
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${
+                        isLive
+                          ? 'border-cyan-400/35 bg-cyan-500/15 text-cyan-200'
+                          : 'border-slate-700 bg-slate-900 text-slate-300'
+                      }`}
+                    >
+                      {isLive ? (
+                        <CheckCircle2 className="h-3 w-3 text-cyan-300" aria-hidden="true" />
+                      ) : (
+                        <Clock3 className="h-3 w-3 text-cyan-300" aria-hidden="true" />
+                      )}
+                      <span>{action.phase}</span>
+                    </span>
+                  </div>
+                  <h4 className="font-display mt-4 text-base font-bold text-slate-50">
+                    {action.title}
+                  </h4>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    {action.description}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectSection(action.id)}
+                  className="interactive-btn mt-5 inline-flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-700 bg-[#131b2e] px-3.5 py-2 text-sm font-medium text-slate-100 hover:border-indigo-400/60 hover:bg-slate-800"
+                >
+                  <span>{action.actionLabel}</span>
+                  <ArrowRight className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                </button>
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -124,6 +165,7 @@ export default function OverviewSection({ onSelectSection }) {
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {MVP_ROADMAP.map((item) => {
             const isActive = item.status === 'Active';
+            const isDone = item.status === 'Done';
             return (
               <div
                 key={item.phase}
@@ -141,7 +183,9 @@ export default function OverviewSection({ onSelectSection }) {
                     className={`rounded-md px-2 py-0.5 text-xs font-medium ${
                       isActive
                         ? 'bg-cyan-400/15 text-cyan-200'
-                        : 'bg-slate-800 text-slate-300'
+                        : isDone
+                          ? 'bg-emerald-400/15 text-emerald-200'
+                          : 'bg-slate-800 text-slate-300'
                     }`}
                   >
                     {item.status}

@@ -95,7 +95,7 @@ export const DASHBOARD_NAV_ITEMS = [
     id: 'study-kit',
     label: 'Study Kit',
     icon: 'book',
-    badge: 'Phase 2',
+    badge: 'Live',
   },
   {
     id: 'mock-interview',
@@ -110,6 +110,32 @@ export const DASHBOARD_NAV_ITEMS = [
     badge: 'Phase 4',
   },
 ];
+
+export const SAMPLE_STUDY_TOPIC = {
+  title: 'Sample: Operating Systems — Processes, Threads & CPU Scheduling',
+  text: `Operating Systems: Processes, Threads, and CPU Scheduling
+
+1. Process vs. Thread
+A process is an executing instance of a program with its own isolated virtual address space, open file descriptors, and security context. Because memory is isolated, switching between two processes (context switching) requires saving and restoring CPU registers, program counter, and memory-mapping tables (TLB flush), making it relatively expensive.
+
+A thread is the smallest unit of execution scheduled by the OS inside a process. Threads within the same process share the code section, heap, and open files, while each thread keeps its own stack, registers, and program counter. Sharing memory allows fast inter-thread communication, but requires synchronization tools like mutexes or semaphores to prevent race conditions.
+
+2. Process States
+A process typically moves through five states:
+- New: Being created by the OS.
+- Ready: Loaded in main memory and waiting for CPU time.
+- Running: Currently executing instructions on a CPU core.
+- Waiting (Blocked): Paused while waiting for I/O completion or an event.
+- Terminated: Finished execution and awaiting cleanup.
+
+3. CPU Scheduling Criteria and Algorithms
+Schedulers optimize CPU utilization, throughput, turnaround time (completion minus arrival), waiting time (time spent in ready queue), and response time (time to first response).
+
+- First-Come, First-Served (FCFS): Non-preemptive FIFO queue. Simple, but suffers from the convoy effect where short jobs wait behind one long CPU-bound process.
+- Shortest Job First (SJF): Picks the process with the smallest next CPU burst. Optimal for minimizing average waiting time, though exact burst length must be predicted.
+- Round Robin (RR): Preemptive time-sharing using a fixed time quantum (e.g., 10–100 ms). Gives good response time for interactive systems. Too small a quantum increases context-switch overhead; too large a quantum degrades RR into FCFS.
+- Multilevel Feedback Queue (MLFQ): Uses multiple priority queues and dynamically adjusts priorities so I/O-bound interactive tasks stay responsive while CPU-heavy tasks move to lower-priority queues.`,
+};
 
 export const OVERVIEW_STATS = [
   {
@@ -145,11 +171,11 @@ export const OVERVIEW_STATS = [
 export const OVERVIEW_QUICK_ACTIONS = [
   {
     id: 'study-kit',
-    title: 'Preview Study Kit Workspace',
+    title: 'Launch Study Kit Workspace',
     description:
-      'See where PDF uploads, AI Smart Notes, Quizzes, and Flashcards will live in Phase 2.',
+      'Upload a PDF or textbook image (or paste notes) to generate Smart Notes, Quizzes, and Flashcards.',
     actionLabel: 'Open Study Kit',
-    phase: 'Phase 2',
+    phase: 'Live',
     icon: 'book',
   },
   {
@@ -176,14 +202,14 @@ export const MVP_ROADMAP = [
   {
     phase: 'Phase 1',
     title: 'Foundation & Design System',
-    status: 'Active',
+    status: 'Done',
     description: 'React + Vite + Tailwind dark SaaS UI, Landing Page, and Dashboard shell.',
   },
   {
     phase: 'Phase 2',
     title: 'PDF Ingestion & Study Kit',
-    status: 'Upcoming',
-    description: 'Upload materials and generate Smart Notes, AI Quizzes, and Flashcards via Gemini.',
+    status: 'Active',
+    description: 'Upload PDFs or images and generate Smart Notes (PDF export), Quizzes, and Flashcards via Gemini.',
   },
   {
     phase: 'Phase 3',
