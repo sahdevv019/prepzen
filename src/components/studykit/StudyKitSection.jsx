@@ -18,14 +18,20 @@ import SmartNotesTab from './SmartNotesTab';
 import SourceInputPanel from './SourceInputPanel';
 
 const STUDY_TABS = [
-  { id: 'notes', label: 'Smart Notes', icon: BookOpenText },
-  { id: 'quiz', label: 'AI Quiz', icon: HelpCircle },
+  { id: 'notes', label: 'Short Notes', icon: BookOpenText },
+  { id: 'quiz', label: 'MCQ Questions', icon: HelpCircle },
   { id: 'flashcards', label: 'Flashcards', icon: Layers },
 ];
 
 export default function StudyKitSection({ onStudyKitGenerated }) {
+  const [inputMode, setInputMode] = useState('pdf');
   const [source, setSource] = useState(null);
   const [pastedText, setPastedText] = useState('');
+  const [selectedOutputs, setSelectedOutputs] = useState({
+    notes: true,
+    quiz: false,
+    flashcards: false,
+  });
   const [noteMode, setNoteMode] = useState('quick');
   const [studyKit, setStudyKit] = useState(null);
   const [activeTab, setActiveTab] = useState('notes');
@@ -39,12 +45,16 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
   const tabRefs = useRef([]);
 
   function getActiveInputPayload() {
-    if (source?.kind === 'image') {
-      return source;
+    if (inputMode === 'pdf') {
+      if (source?.kind === 'image') {
+        return source;
+      }
+      if (source?.kind === 'pdf' && !source.isLikelyScanned && source.text) {
+        return { kind: 'text', text: source.text };
+      }
+      return null;
     }
-    if (source?.kind === 'pdf' && !source.isLikelyScanned && source.text) {
-      return { kind: 'text', text: source.text };
-    }
+
     if (pastedText.trim().length >= 30) {
       return { kind: 'text', text: pastedText.trim() };
     }
@@ -52,10 +62,22 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
   }
 
   function getSourceLabel() {
-    if (isSampleDemo) return 'Sample Study Kit (Offline Demo)';
-    if (source?.fileName) return source.fileName;
-    if (pastedText.trim()) return 'Pasted Study Notes';
+    if (isSampleDemo) return 'Sample Topic';
+    if (inputMode === 'pdf' && source?.fileName) return source.fileName;
+    if (inputMode === 'text' && pastedText.trim()) return 'Pasted Text';
     return 'Study Material';
+  }
+
+  function pickFirstAvailableTab(kit) {
+    const first = STUDY_TABS.find((t) => Boolean(kit?.[t.id]));
+    return first ? first.id : 'notes';
+  }
+
+  function handleToggleOutput(outputId) {
+    setSelectedOutputs((prev) => ({
+      ...prev,
+      [outputId]: !prev[outputId],
+    }));
   }
 
   async function handleGenerate() {
@@ -65,21 +87,27 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
 
     if (!payload) {
       setError(
-        'Please upload a readable PDF or image, paste at least 30 characters of text, or click "Load Sample Study Kit" below.'
+        inputMode === 'pdf'
+          ? 'Please select a readable PDF or image first.'
+          : 'Please enter at least 30 characters of study text.'
       );
       return;
     }
 
     setIsGenerating(true);
     try {
-      const result = await generateStudyKit({ source: payload, noteMode });
+      const result = await generateStudyKit({
+        source: payload,
+        noteMode,
+        outputs: selectedOutputs,
+      });
       setIsSampleDemo(false);
       setStudyKit(result);
-      setActiveTab('notes');
+      setActiveTab(pickFirstAvailableTab(result));
       setGenerationId((id) => id + 1);
       onStudyKitGenerated?.(result);
     } catch (err) {
-      setError(err?.message || 'Failed to generate Study Kit.');
+      setError(err?.message || 'Could not generate right now.');
     } finally {
       setIsGenerating(false);
     }
@@ -89,9 +117,7 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
     setLastFailedAction('notes');
     const payload = getActiveInputPayload();
     if (!payload) {
-      setError(
-        'Original source material is missing. Please re-upload or paste text.'
-      );
+      setError('Source material is missing. Please add a PDF or text again.');
       return;
     }
 
@@ -105,55 +131,96 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
       setIsSampleDemo(false);
       setStudyKit((prev) => (prev ? { ...prev, notes: updatedNotes } : prev));
     } catch (err) {
-      setError(err?.message || 'Failed to regenerate Smart Notes.');
+      setError(err?.message || 'Could not update notes right now.');
     } finally {
       setIsRegeneratingNotes(false);
     }
   }
 
-  function handleLoadSample() {
+  function handleLoadSampleText() {
     setError('');
     setIsSampleDemo(false);
-    setSource(null);
+    setInputMode('text');
     setPastedText(SAMPLE_STUDY_TOPIC.text);
   }
 
   function handleLoadSampleKit() {
     setError('');
-    setSource(null);
+    setInputMode('text');
     setPastedText(SAMPLE_STUDY_TOPIC.text);
     setNoteMode('quick');
     setIsSampleDemo(true);
-    setStudyKit(SAMPLE_STUDY_KIT);
-    setActiveTab('notes');
+
+    const anySelected =
+      selectedOutputs.notes ||
+      selectedOutputs.quiz ||
+      selectedOutputs.flashcards;
+    const requested = anySelected
+      ? selectedOutputs
+      : { notes: true, quiz: false, flashcards: false };
+
+    const sampleResult = {};
+    if (requested.notes) sampleResult.notes = SAMPLE_STUDY_KIT.notes;
+    if (requested.quiz) sampleResult.quiz = SAMPLE_STUDY_KIT.quiz;
+    if (requested.flashcards) sampleResult.flashcards = SAMPLE_STUDY_KIT.flashcards;
+
+    setStudyKit(sampleResult);
+    setActiveTab(pickFirstAvailableTab(sampleResult));
     setGenerationId((id) => id + 1);
-    onStudyKitGenerated?.(SAMPLE_STUDY_KIT);
+    onStudyKitGenerated?.(sampleResult);
   }
 
-  function handleClearAll() {
-    setSource(null);
-    setPastedText('');
-    setStudyKit(null);
-    setIsSampleDemo(false);
-    setError('');
-  }
+  const availableTabs = STUDY_TABS.filter((tab) => Boolean(studyKit?.[tab.id]));
 
   function handleTabKeyDown(event, index) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
     const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const nextIndex = (index + delta + STUDY_TABS.length) % STUDY_TABS.length;
-    setActiveTab(STUDY_TABS[nextIndex].id);
+    const nextIndex =
+      (index + delta + availableTabs.length) % availableTabs.length;
+    setActiveTab(availableTabs[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   }
 
+  function renderPanel(tabId) {
+    if (tabId === 'notes') {
+      return (
+        <SmartNotesTab
+          notes={studyKit.notes}
+          noteMode={noteMode}
+          sourceLabel={getSourceLabel()}
+          isRegenerating={isRegeneratingNotes}
+          onNoteModeChange={setNoteMode}
+          onRegenerateNotes={handleRegenerateNotes}
+        />
+      );
+    }
+    if (tabId === 'quiz') {
+      return <QuizTab key={`quiz-${generationId}`} quiz={studyKit.quiz} />;
+    }
+    if (tabId === 'flashcards') {
+      return (
+        <FlashcardsTab
+          key={`cards-${generationId}`}
+          flashcards={studyKit.flashcards}
+        />
+      );
+    }
+    return null;
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <SourceInputPanel
+        inputMode={inputMode}
         source={source}
         pastedText={pastedText}
-        noteMode={noteMode}
+        selectedOutputs={selectedOutputs}
         isGenerating={isGenerating}
+        onInputModeChange={(mode) => {
+          setError('');
+          setInputMode(mode);
+        }}
         onSourceChange={(next) => {
           setError('');
           setIsSampleDemo(false);
@@ -164,33 +231,27 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
           setIsSampleDemo(false);
           setPastedText(next);
         }}
-        onLoadSample={handleLoadSample}
-        onNoteModeChange={setNoteMode}
+        onToggleOutput={handleToggleOutput}
+        onLoadSample={handleLoadSampleText}
         onGenerate={handleGenerate}
-        onClearAll={handleClearAll}
       />
 
       {error && (
         <section
           role="alert"
-          className="rounded-2xl border border-amber-400/35 bg-[#121728] p-5 sm:p-6"
+          className="rounded-2xl border border-amber-400/35 bg-[#121728] p-5"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex max-w-2xl items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/12 text-amber-200">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-500/12 text-amber-200">
                 <Info className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <h3 className="font-display text-base font-bold text-slate-50">
-                  Gemini is temporarily busy or unavailable
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-                  {error}
+                <p className="text-sm font-semibold text-slate-50">
+                  Couldn&apos;t finish right now
                 </p>
-                <p className="mt-2 text-xs text-slate-400">
-                  You can retry the request in a moment, or load a full pre-built
-                  Sample Study Kit right now to test Smart Notes, PDF export, Quiz,
-                  and Flashcards.
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  {error}
                 </p>
               </div>
             </div>
@@ -204,7 +265,7 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
                     : handleGenerate()
                 }
                 disabled={isGenerating || isRegeneratingNotes}
-                className="interactive-btn inline-flex min-h-10 items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                className="interactive-btn inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${
@@ -219,7 +280,7 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
                 type="button"
                 onClick={handleLoadSampleKit}
                 disabled={isGenerating || isRegeneratingNotes}
-                className="interactive-btn inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-400/45 bg-cyan-500/12 px-4 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20 disabled:opacity-50"
+                className="interactive-btn inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/12 px-3.5 py-1.5 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/20 disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
                 <span>Load Sample Study Kit</span>
@@ -229,110 +290,72 @@ export default function StudyKitSection({ onStudyKitGenerated }) {
         </section>
       )}
 
-      {studyKit ? (
-        <section aria-labelledby="generated-kit-heading" className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      {studyKit && availableTabs.length > 0 && (
+        <section aria-labelledby="generated-output-heading" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
-              id="generated-kit-heading"
-              className="font-display text-lg font-bold text-slate-50 sm:text-xl"
+              id="generated-output-heading"
+              className="font-display text-base font-bold text-slate-50"
             >
-              2. Your Generated Study Kit
+              Generated Output
             </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 text-xs font-semibold text-cyan-200">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Grounded in: {getSourceLabel()}</span>
+            <span className="text-xs font-medium text-slate-400">
+              Source: {getSourceLabel()}
             </span>
           </div>
 
-          {/* Accessible Tablist */}
-          <div
-            role="tablist"
-            aria-label="Study Kit tools"
-            className="flex gap-1 overflow-x-auto border-b border-slate-800"
-          >
-            {STUDY_TABS.map((tab, index) => {
-              const Icon = tab.icon;
-              const isSelected = activeTab === tab.id;
-              const tabId = `studykit-tab-${tab.id}`;
+          {availableTabs.length > 1 ? (
+            <>
+              <div
+                role="tablist"
+                aria-label="Study Kit outputs"
+                className="flex gap-1 overflow-x-auto border-b border-slate-800"
+              >
+                {availableTabs.map((tab, index) => {
+                  const Icon = tab.icon;
+                  const isSelected = activeTab === tab.id;
+                  const tabId = `studykit-tab-${tab.id}`;
 
-              return (
-                <button
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(el) => {
+                        tabRefs.current[index] = el;
+                      }}
+                      id={tabId}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      tabIndex={isSelected ? 0 : -1}
+                      onClick={() => setActiveTab(tab.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, index)}
+                      className={`studykit-tab inline-flex min-h-10 shrink-0 items-center gap-2 px-4 py-2 text-sm font-semibold transition-colors ${
+                        isSelected
+                          ? 'text-cyan-200'
+                          : 'text-slate-400 hover:text-slate-100'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {availableTabs.map((tab) => (
+                <div
                   key={tab.id}
-                  ref={(el) => {
-                    tabRefs.current[index] = el;
-                  }}
-                  id={tabId}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setActiveTab(tab.id)}
-                  onKeyDown={(e) => handleTabKeyDown(e, index)}
-                  className={`studykit-tab inline-flex min-h-11 shrink-0 items-center gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-                    isSelected
-                      ? 'text-cyan-200'
-                      : 'text-slate-400 hover:text-slate-100'
-                  }`}
+                  role="tabpanel"
+                  aria-labelledby={`studykit-tab-${tab.id}`}
+                  hidden={activeTab !== tab.id}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Tab Panels */}
-          <div
-            role="tabpanel"
-            aria-labelledby="studykit-tab-notes"
-            hidden={activeTab !== 'notes'}
-          >
-            <div>
-              <SmartNotesTab
-                notes={studyKit.notes}
-                noteMode={noteMode}
-                sourceLabel={getSourceLabel()}
-                isRegenerating={isRegeneratingNotes}
-                onNoteModeChange={setNoteMode}
-                onRegenerateNotes={handleRegenerateNotes}
-              />
-            </div>
-          </div>
-
-          <div
-            role="tabpanel"
-            aria-labelledby="studykit-tab-quiz"
-            hidden={activeTab !== 'quiz'}
-          >
-            <div>
-              <QuizTab key={`quiz-${generationId}`} quiz={studyKit.quiz} />
-            </div>
-          </div>
-
-          <div
-            role="tabpanel"
-            aria-labelledby="studykit-tab-flashcards"
-            hidden={activeTab !== 'flashcards'}
-          >
-            <div>
-              <FlashcardsTab
-                key={`cards-${generationId}`}
-                flashcards={studyKit.flashcards}
-              />
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="rounded-2xl border border-dashed border-slate-800 bg-[#0d1322]/60 p-8 text-center">
-          <p className="font-display text-base font-semibold text-slate-200">
-            Ready when you are
-          </p>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-400">
-            Upload a PDF, snap a photo of textbook/handwritten notes, or click
-            &ldquo;Load Sample Topic&rdquo; above, then click &ldquo;Generate Study
-            Kit&rdquo; to unlock Smart Notes (with PDF download), a 5-question AI
-            Quiz, and interactive Flashcards.
-          </p>
+                  <div>{renderPanel(tab.id)}</div>
+                </div>
+              ))}
+            </>
+          ) : (
+            <div>{renderPanel(availableTabs[0].id)}</div>
+          )}
         </section>
       )}
     </div>

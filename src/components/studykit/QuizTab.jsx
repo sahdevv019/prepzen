@@ -1,9 +1,4 @@
-import {
-  Award,
-  CheckCircle2,
-  RotateCcw,
-  XCircle,
-} from 'lucide-react';
+import { Award, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 export default function QuizTab({ quiz }) {
@@ -36,18 +31,11 @@ export default function QuizTab({ quiz }) {
   }
 
   return (
-    <form onSubmit={handleSubmitQuiz} className="space-y-5">
-      {/* Header & Score Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#070b14]/70 p-4">
-        <div>
-          <h3 className="font-display text-base font-bold text-slate-50">
-            AI Knowledge Check ({totalQuestions} Questions)
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Select one option per question, then submit to see your score and
-            explanations.
-          </p>
-        </div>
+    <form onSubmit={handleSubmitQuiz} className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-base font-bold text-slate-50">
+          {totalQuestions} MCQ Questions
+        </h3>
 
         <div className="flex items-center gap-2.5">
           {isSubmitted ? (
@@ -61,8 +49,8 @@ export default function QuizTab({ quiz }) {
               </span>
             </span>
           ) : (
-            <span className="rounded-lg border border-slate-700 bg-[#131b2e] px-3 py-1.5 text-xs font-medium text-slate-300">
-              {answeredCount} of {totalQuestions} answered
+            <span className="rounded-lg border border-slate-800 bg-[#0d1322] px-3 py-1.5 text-xs font-medium text-slate-300">
+              {answeredCount} / {totalQuestions} answered
             </span>
           )}
 
@@ -73,13 +61,12 @@ export default function QuizTab({ quiz }) {
               className="interactive-btn inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#131b2e] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Retry Quiz</span>
+              <span>Retry</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Questions */}
       <div className="space-y-4">
         {quiz.map((q, qIndex) => {
           const userChoice = selectedAnswers[q.id];
@@ -97,7 +84,7 @@ export default function QuizTab({ quiz }) {
                 {q.question}
               </legend>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-3.5 space-y-2">
                 {q.options.map((option, optIndex) => {
                   const isPicked = userChoice === optIndex;
                   const isCorrectOption = optIndex === q.correctIndex;
@@ -123,7 +110,7 @@ export default function QuizTab({ quiz }) {
                   return (
                     <label
                       key={optIndex}
-                      className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${stateStyle}`}
+                      className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-sm transition-colors ${stateStyle}`}
                     >
                       <span className="flex items-center gap-3">
                         <input
@@ -148,7 +135,7 @@ export default function QuizTab({ quiz }) {
                       {isSubmitted && isPicked && !isCorrectOption && (
                         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-rose-300">
                           <XCircle className="h-4 w-4" aria-hidden="true" />
-                          <span>Your choice</span>
+                          <span>Selected</span>
                         </span>
                       )}
                     </label>
@@ -157,18 +144,15 @@ export default function QuizTab({ quiz }) {
               </div>
 
               {isSubmitted && (
-                <div
-                  className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                <p
+                  className={`mt-3.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
                     isCorrect
                       ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-100'
                       : 'border-amber-500/35 bg-amber-500/10 text-amber-100'
                   }`}
                 >
-                  <span className="font-semibold">
-                    {isCorrect ? 'Correct! ' : 'Explanation: '}
-                  </span>
-                  <span>{q.explanation}</span>
-                </div>
+                  {q.explanation}
+                </p>
               )}
             </fieldset>
           );
@@ -180,7 +164,7 @@ export default function QuizTab({ quiz }) {
           <button
             type="submit"
             disabled={answeredCount === 0}
-            className="interactive-btn inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="interactive-btn inline-flex min-h-10 items-center gap-2 rounded-xl bg-violet-600 px-5 py-2 text-sm font-semibold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             <span>Check Answers</span>

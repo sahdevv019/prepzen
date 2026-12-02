@@ -51,46 +51,64 @@ const NOTES_SCHEMA = {
   required: ['title', 'summary', 'sections', 'definitions'],
 };
 
-const STUDY_KIT_SCHEMA = {
-  type: 'object',
-  properties: {
-    notes: NOTES_SCHEMA,
-    quiz: {
-      type: 'array',
-      minItems: 5,
-      maxItems: 5,
-      items: {
-        type: 'object',
-        properties: {
-          question: { type: 'string' },
-          options: {
-            type: 'array',
-            minItems: 4,
-            maxItems: 4,
-            items: { type: 'string' },
-          },
-          correctIndex: { type: 'integer', minimum: 0, maximum: 3 },
-          explanation: { type: 'string' },
-        },
-        required: ['question', 'options', 'correctIndex', 'explanation'],
+const QUIZ_SCHEMA = {
+  type: 'array',
+  minItems: 5,
+  maxItems: 5,
+  items: {
+    type: 'object',
+    properties: {
+      question: { type: 'string' },
+      options: {
+        type: 'array',
+        minItems: 4,
+        maxItems: 4,
+        items: { type: 'string' },
       },
+      correctIndex: { type: 'integer', minimum: 0, maximum: 3 },
+      explanation: { type: 'string' },
     },
-    flashcards: {
-      type: 'array',
-      minItems: 6,
-      maxItems: 8,
-      items: {
-        type: 'object',
-        properties: {
-          front: { type: 'string' },
-          back: { type: 'string' },
-        },
-        required: ['front', 'back'],
-      },
-    },
+    required: ['question', 'options', 'correctIndex', 'explanation'],
   },
-  required: ['notes', 'quiz', 'flashcards'],
 };
+
+const FLASHCARDS_SCHEMA = {
+  type: 'array',
+  minItems: 6,
+  maxItems: 8,
+  items: {
+    type: 'object',
+    properties: {
+      front: { type: 'string' },
+      back: { type: 'string' },
+    },
+    required: ['front', 'back'],
+  },
+};
+
+function buildStudyKitSchema(outputs) {
+  const properties = {};
+  const required = [];
+
+  if (outputs.notes) {
+    properties.notes = NOTES_SCHEMA;
+    required.push('notes');
+  }
+  if (outputs.quiz) {
+    properties.quiz = QUIZ_SCHEMA;
+    required.push('quiz');
+  }
+  if (outputs.flashcards) {
+    properties.flashcards = FLASHCARDS_SCHEMA;
+    required.push('flashcards');
+  }
+
+  return {
+    type: 'object',
+    properties,
+    required,
+  };
+}
 
 function getConfiguredApiKeys() {
   const primary = import.meta.env.VITE_GEMINI_API_KEY?.trim() || '';
@@ -241,45 +259,67 @@ function normalizeNotes(notes, noteMode) {
   };
 }
 
-function normalizeStudyKit(parsed, noteMode) {
-  const notes = normalizeNotes(parsed?.notes, noteMode);
+function normalizeStudyKit(parsed, noteMode, outputs) {
+  const result = {};
 
-  const quiz = Array.isArray(parsed?.quiz)
-    ? parsed.quiz.slice(0, 5).map((q, index) => {
-        const options = Array.isArray(q?.options)
-          ? q.options.slice(0, 4).map((opt) => String(opt).trim())
-          : [];
-        const rawIndex = Number(q?.correctIndex);
-        const correctIndex =
-          Number.isInteger(rawIndex) && rawIndex >= 0 && rawIndex < options.length
-            ? rawIndex
-            : 0;
-
-        return {
-          id: `q-${index + 1}`,
-          question: String(q?.question || '').trim(),
-          options,
-          correctIndex,
-          explanation: String(q?.explanation || '').trim(),
-        };
-      })
-    : [];
-
-  const flashcards = Array.isArray(parsed?.flashcards)
-    ? parsed.flashcards.slice(0, 8).map((card, index) => ({
-        id: `card-${index + 1}`,
-        front: String(card?.front || '').trim(),
-        back: String(card?.back || '').trim(),
-      }))
-    : [];
-
-  if (!notes.sections.length || !quiz.length || !flashcards.length) {
-    throw new Error(
-      'Generated output was incomplete. Please try again with clearer study material.'
-    );
+  if (outputs.notes) {
+    const notes = normalizeNotes(parsed?.notes, noteMode);
+    if (!notes.sections.length) {
+      throw new Error(
+        'Generated notes were incomplete. Please try again with clearer study material.'
+      );
+    }
+    result.notes = notes;
   }
 
-  return { notes, quiz, flashcards };
+  if (outputs.quiz) {
+    const quiz = Array.isArray(parsed?.quiz)
+      ? parsed.quiz.slice(0, 5).map((q, index) => {
+          const options = Array.isArray(q?.options)
+            ? q.options.slice(0, 4).map((opt) => String(opt).trim())
+            : [];
+          const rawIndex = Number(q?.correctIndex);
+          const correctIndex =
+            Number.isInteger(rawIndex) && rawIndex >= 0 && rawIndex < options.length
+              ? rawIndex
+              : 0;
+
+          return {
+            id: `q-${index + 1}`,
+            question: String(q?.question || '').trim(),
+            options,
+            correctIndex,
+            explanation: String(q?.explanation || '').trim(),
+          };
+        })
+      : [];
+
+    if (!quiz.length) {
+      throw new Error(
+        'Generated MCQ questions were incomplete. Please try again.'
+      );
+    }
+    result.quiz = quiz;
+  }
+
+  if (outputs.flashcards) {
+    const flashcards = Array.isArray(parsed?.flashcards)
+      ? parsed.flashcards.slice(0, 8).map((card, index) => ({
+          id: `card-${index + 1}`,
+          front: String(card?.front || '').trim(),
+          back: String(card?.back || '').trim(),
+        }))
+      : [];
+
+    if (!flashcards.length) {
+      throw new Error(
+        'Generated flashcards were incomplete. Please try again.'
+      );
+    }
+    result.flashcards = flashcards;
+  }
+
+  return result;
 }
 
 function mapFriendlyGeminiError(error) {
@@ -337,39 +377,65 @@ function mapFriendlyGeminiError(error) {
 }
 
 /**
- * Generates Smart Notes, 5 MCQs, and 6-8 Flashcards in a single free-tier-friendly call.
+ * Generates only the requested Study Kit outputs (notes, quiz, flashcards) in one call.
  */
-export async function generateStudyKit({ source, noteMode = 'quick' }) {
-  const depthInstruction =
-    noteMode === 'detailed'
-      ? 'Write Detailed Notes: thorough explanations, 4–6 bullet points per section, concrete examples in each section, and clear definitions.'
-      : 'Write Quick Revision notes: high-yield, crisp bullet points (2–4 per section) ideal for fast pre-exam review, plus concise examples and definitions.';
+export async function generateStudyKit({
+  source,
+  noteMode = 'quick',
+  outputs = { notes: true, quiz: true, flashcards: true },
+}) {
+  const selected = {
+    notes: Boolean(outputs?.notes),
+    quiz: Boolean(outputs?.quiz),
+    flashcards: Boolean(outputs?.flashcards),
+  };
+
+  if (!selected.notes && !selected.quiz && !selected.flashcards) {
+    throw new Error('Select at least one output to create.');
+  }
+
+  const parts = [];
+  if (selected.notes) {
+    const depthInstruction =
+      noteMode === 'detailed'
+        ? 'Write Detailed Notes with thorough bullet points (4–6 per section), examples, and definitions.'
+        : 'Write concise Short Notes (Quick Revision): crisp bullet points (2–4 per section), brief examples, and key definitions.';
+    parts.push(
+      `notes: structured title, short summary, 3–5 sections (heading, points, example), and 3–5 definitions. ${depthInstruction}`
+    );
+  }
+  if (selected.quiz) {
+    parts.push(
+      'quiz: exactly 5 multiple-choice questions, each with 4 options, correctIndex (0-3), and a brief explanation.'
+    );
+  }
+  if (selected.flashcards) {
+    parts.push(
+      'flashcards: 6 to 8 active-recall flashcards (front: question/term, back: concise answer).'
+    );
+  }
 
   const prompt = [
-    'Generate a complete Study Kit grounded strictly in the provided study material.',
-    depthInstruction,
-    'Include:',
-    '1. notes: structured title, short summary, 3–5 sections (heading, points, example), and 3–5 important definitions.',
-    '2. quiz: exactly 5 multiple-choice questions, each with 4 options, correctIndex (0-3), and a clear explanation grounded in the source.',
-    '3. flashcards: 6 to 8 active-recall flashcards (front: concise question/term, back: clear answer/explanation).',
+    'Generate the requested study outputs grounded strictly in the provided material.',
+    ...parts,
     'Do not invent facts outside the provided material.',
   ].join('\n');
 
   try {
     const interaction = await executeInteractionWithFallback({
       system_instruction:
-        'You are PREPZEN, an accurate academic tutor. Stay strictly grounded in the uploaded PDF text, image, or pasted notes. Return valid JSON matching the requested schema.',
+        'You are PREPZEN, an accurate academic tutor. Stay strictly grounded in the provided PDF text, image, or study text. Return valid JSON matching the requested schema.',
       input: buildInputPayload(source, prompt),
       response_format: {
         type: 'text',
         mime_type: 'application/json',
-        schema: STUDY_KIT_SCHEMA,
+        schema: buildStudyKitSchema(selected),
       },
       store: false,
     });
 
     const parsed = parseJsonResponse(interaction.output_text);
-    return normalizeStudyKit(parsed, noteMode);
+    return normalizeStudyKit(parsed, noteMode, selected);
   } catch (error) {
     throw mapFriendlyGeminiError(error);
   }
